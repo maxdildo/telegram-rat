@@ -127,19 +127,56 @@ pip install python-telegram-bot pillow psutil pyautogui opencv-python requests f
 
 ## ▶️ Шаг 7: Запуск бота
 
+### Способ 1: Автоматический запуск (РЕКОМЕНДУЕТСЯ)
+
 ```bash
-# Запуск бота
+# Сделай скрипт исполняемым (один раз)
+chmod +x start_bot.sh start_bot_background.sh stop_bot.sh view_logs.sh
+
+# Запусти бота (foreground - видишь логи)
+./start_bot.sh
+
+# ИЛИ запусти в фоне (работает после закрытия Termux)
+./start_bot_background.sh
+```
+
+### Способ 2: Ручной запуск
+
+```bash
+# Убей старые процессы
+pkill -9 -f python
+sleep 5
+
+# Запусти бота
 python bot_server.py
 ```
 
 Если всё прошло успешно, увидишь:
 ```
-Bot started! Waiting for clients...
+INFO:__main__:Starting Telegram RAT Bot Server...
+INFO:__main__:Loaded 0 devices from storage
+INFO:__main__:Bot server started! Ready to accept commands.
 ```
 
 ## 🔄 Автозапуск в фоне (опционально)
 
-Чтобы бот работал в фоне и не закрывался при выходе из Termux:
+### Быстрое управление ботом:
+
+```bash
+cd ~/telegram-rat
+
+# Запуск бота в фоне
+./start_bot_background.sh
+
+# Просмотр логов
+./view_logs.sh
+
+# Остановка бота
+./stop_bot.sh
+
+# Перезапуск бота
+./stop_bot.sh && sleep 5 && ./start_bot_background.sh
+```
 
 ### Способ 1: Использование `screen`
 
