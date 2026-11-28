@@ -27,23 +27,30 @@ def register_device():
         "device_id": DEVICE_ID
     }
 
-    # Send registration to server via Telegram
+    # Send registration to server via Telegram with special format
     try:
         if not bot: init_bot()
-        asyncio.run(bot.send_message(chat_id=CHAT_ID, text=f"Device registered: {DEVICE_ID}\n{devices_data}"))
-    except: pass
+        # Format: #DEVICE_REGISTER|device_id|hostname|os|timestamp
+        message = f"#DEVICE_REGISTER|{DEVICE_ID}|{platform.node()}|{platform.system()} {platform.release()}|{datetime.now().isoformat()}"
+        asyncio.run(bot.send_message(chat_id=CHAT_ID, text=message))
+        print(f"✓ Device registered: {DEVICE_ID}")
+    except Exception as e:
+        print(f"✗ Registration failed: {e}")
 
 def init_bot():
     global bot
     bot = Bot(token=BOT_TOKEN)
 
 def update_last_seen():
-    """Update device status"""
+    """Update device status - send heartbeat"""
     try:
         if not bot: init_bot()
-        # Send heartbeat via file or message
-        pass
-    except: pass
+        # Format: #DEVICE_HEARTBEAT|device_id|timestamp
+        message = f"#DEVICE_HEARTBEAT|{DEVICE_ID}|{datetime.now().isoformat()}"
+        asyncio.run(bot.send_message(chat_id=CHAT_ID, text=message))
+        print(f"✓ Heartbeat sent")
+    except Exception as e:
+        print(f"✗ Heartbeat failed: {e}")
 
 def execute_screenshot():
     """Take screenshot and send to Telegram"""
@@ -318,47 +325,58 @@ def execute_dj_effect(data):
         return False
 
 def check_commands():
-    """Check for pending commands from server"""
-    # This would normally fetch from a server or shared file
-    # For simplicity, we'll check a local commands.json file
-    # In production, this should be a network request to your Termux server
-
-    commands_file = Path("commands.json")
-    if not commands_file.exists():
-        return []
+    """Check for pending commands from Telegram bot"""
+    # Get updates from Telegram to receive commands
+    # Commands will be sent as messages with format: #CMD|device_id|command|data_json
 
     try:
-        commands = json.loads(commands_file.read_text())
-        device_commands = commands.get(DEVICE_ID, [])
+        if not bot: init_bot()
 
-        # Filter only pending commands
-        pending = [cmd for cmd in device_commands if cmd.get("status") == "pending"]
-        return pending
-    except:
+        # Get recent updates (last 100 messages)
+        updates = asyncio.run(bot.get_updates(limit=100, timeout=1))
+
+        commands = []
+        for update in updates:
+            if update.message and update.message.text:
+                text = update.message.text
+
+                # Check if message is a command for this device
+                # Format: #CMD|device_id|command|data_json
+                if text.startswith(f"#CMD|{DEVICE_ID}|"):
+                    parts = text.split("|", 3)
+                    if len(parts) >= 3:
+                        command = parts[2]
+                        data = json.loads(parts[3]) if len(parts) > 3 and parts[3] else {}
+
+                        commands.append({
+                            "command": command,
+                            "data": data,
+                            "update_id": update.update_id
+                        })
+
+        return commands
+    except Exception as e:
+        print(f"✗ Check commands error: {e}")
         return []
 
-def mark_command_done(command_index):
-    """Mark command as completed"""
-    commands_file = Path("commands.json")
-    if not commands_file.exists():
-        return
-
+def mark_command_done(update_id):
+    """Mark command as completed by consuming the update"""
     try:
-        commands = json.loads(commands_file.read_text())
-        if DEVICE_ID in commands and command_index < len(commands[DEVICE_ID]):
-            commands[DEVICE_ID][command_index]["status"] = "completed"
-            commands[DEVICE_ID][command_index]["completed_at"] = datetime.now().isoformat()
-            commands_file.write_text(json.dumps(commands, indent=2))
-    except:
-        pass
+        if not bot: init_bot()
+        # Acknowledge the update so it won't be fetched again
+        asyncio.run(bot.get_updates(offset=update_id + 1, timeout=0))
+        print(f"✓ Command acknowledged: {update_id}")
+    except Exception as e:
+        print(f"✗ Acknowledge failed: {e}")
 
 def process_commands():
     """Process pending commands"""
     commands = check_commands()
 
-    for idx, cmd in enumerate(commands):
+    for cmd in commands:
         command = cmd.get("command")
         data = cmd.get("data")
+        update_id = cmd.get("update_id")
 
         print(f"Executing: {command}")
 
@@ -383,7 +401,7 @@ def process_commands():
         elif command == "dj_effect":
             execute_dj_effect(data)
 
-        mark_command_done(idx)
+        mark_command_done(update_id)
 
 def heartbeat_loop():
     """Send heartbeat every 30 seconds"""
