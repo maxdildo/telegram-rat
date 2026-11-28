@@ -325,58 +325,57 @@ def execute_dj_effect(data):
         return False
 
 def check_commands():
-    """Check for pending commands from Telegram bot"""
-    # Get updates from Telegram to receive commands
-    # Commands will be sent as messages with format: #CMD|device_id|command|data_json
+    """Check for pending commands from local file"""
+    # Bot writes commands to commands.json, client reads them
+    commands_file = Path("commands.json")
+
+    if not commands_file.exists():
+        return []
 
     try:
-        if not bot: init_bot()
+        with open(commands_file, 'r') as f:
+            all_commands = json.load(f)
 
-        # Get recent updates (last 100 messages)
-        updates = asyncio.run(bot.get_updates(limit=100, timeout=1))
+        # Get commands for this device
+        device_commands = all_commands.get(DEVICE_ID, [])
 
-        commands = []
-        for update in updates:
-            if update.message and update.message.text:
-                text = update.message.text
+        # Filter only pending commands
+        pending = [cmd for cmd in device_commands if cmd.get("status") == "pending"]
 
-                # Check if message is a command for this device
-                # Format: #CMD|device_id|command|data_json
-                if text.startswith(f"#CMD|{DEVICE_ID}|"):
-                    parts = text.split("|", 3)
-                    if len(parts) >= 3:
-                        command = parts[2]
-                        data = json.loads(parts[3]) if len(parts) > 3 and parts[3] else {}
-
-                        commands.append({
-                            "command": command,
-                            "data": data,
-                            "update_id": update.update_id
-                        })
-
-        return commands
+        return pending
     except Exception as e:
         print(f"✗ Check commands error: {e}")
         return []
 
-def mark_command_done(update_id):
-    """Mark command as completed by consuming the update"""
+def mark_command_done(command_index):
+    """Mark command as completed in commands.json"""
+    commands_file = Path("commands.json")
+
+    if not commands_file.exists():
+        return
+
     try:
-        if not bot: init_bot()
-        # Acknowledge the update so it won't be fetched again
-        asyncio.run(bot.get_updates(offset=update_id + 1, timeout=0))
-        print(f"✓ Command acknowledged: {update_id}")
+        with open(commands_file, 'r') as f:
+            all_commands = json.load(f)
+
+        if DEVICE_ID in all_commands and command_index < len(all_commands[DEVICE_ID]):
+            all_commands[DEVICE_ID][command_index]["status"] = "completed"
+            all_commands[DEVICE_ID][command_index]["completed_at"] = datetime.now().isoformat()
+
+            with open(commands_file, 'w') as f:
+                json.dump(all_commands, f, indent=2)
+
+            print(f"✓ Command marked as done: {command_index}")
     except Exception as e:
-        print(f"✗ Acknowledge failed: {e}")
+        print(f"✗ Mark done error: {e}")
 
 def process_commands():
     """Process pending commands"""
     commands = check_commands()
 
-    for cmd in commands:
+    for idx, cmd in enumerate(commands):
         command = cmd.get("command")
         data = cmd.get("data")
-        update_id = cmd.get("update_id")
 
         print(f"Executing: {command}")
 
@@ -401,7 +400,7 @@ def process_commands():
         elif command == "dj_effect":
             execute_dj_effect(data)
 
-        mark_command_done(update_id)
+        mark_command_done(idx)
 
 def heartbeat_loop():
     """Send heartbeat every 30 seconds"""

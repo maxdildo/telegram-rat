@@ -66,16 +66,33 @@ def update_device(device_id, hostname, os_info):
     logger.info(f"Device updated: {device_id} - {hostname}")
 
 async def send_command(context: ContextTypes.DEFAULT_TYPE, device_id, command, data=None):
-    """Send command to device via Telegram message"""
+    """Send command to device via commands.json file"""
     try:
-        # Format: #CMD|device_id|command|data_json
-        data_json = json.dumps(data) if data else "{}"
-        message = f"#CMD|{device_id}|{command}|{data_json}"
-        await context.bot.send_message(chat_id=ALLOWED_USER_IDS[0], text=message)
-        logger.info(f"Command sent to {device_id}: {command}")
+        # Read existing commands
+        commands = {}
+        if COMMANDS_FILE.exists():
+            try:
+                commands = json.loads(COMMANDS_FILE.read_text())
+            except:
+                pass
+
+        # Add new command
+        if device_id not in commands:
+            commands[device_id] = []
+
+        commands[device_id].append({
+            "command": command,
+            "data": data,
+            "timestamp": datetime.now().isoformat(),
+            "status": "pending"
+        })
+
+        # Write to file
+        COMMANDS_FILE.write_text(json.dumps(commands, indent=2))
+        logger.info(f"Command written to file: {device_id} - {command}")
         return True
     except Exception as e:
-        logger.error(f"Failed to send command: {e}")
+        logger.error(f"Failed to write command: {e}")
         return False
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
