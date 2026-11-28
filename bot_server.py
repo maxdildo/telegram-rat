@@ -211,6 +211,7 @@ async def handle_text_message(update: Update, context: ContextTypes.DEFAULT_TYPE
     if not is_authorized(user_id): return
 
     text = update.message.text
+    message_id = update.message.message_id
 
     # Check for system messages from clients
     if text.startswith("#DEVICE_REGISTER|"):
@@ -222,6 +223,12 @@ async def handle_text_message(update: Update, context: ContextTypes.DEFAULT_TYPE
             os_info = parts[3]
             update_device(device_id, hostname, os_info)
             logger.info(f"Device registered: {device_id} - {hostname}")
+
+        # Delete system message to keep chat clean
+        try:
+            await context.bot.delete_message(chat_id=update.effective_chat.id, message_id=message_id)
+        except:
+            pass
         return
 
     elif text.startswith("#DEVICE_HEARTBEAT|"):
@@ -233,6 +240,12 @@ async def handle_text_message(update: Update, context: ContextTypes.DEFAULT_TYPE
                 devices_db[device_id]["last_seen"] = datetime.now().isoformat()
                 save_devices()
                 logger.info(f"Heartbeat received: {device_id}")
+
+        # Delete system message to keep chat clean
+        try:
+            await context.bot.delete_message(chat_id=update.effective_chat.id, message_id=message_id)
+        except:
+            pass
         return
 
     # Regular user messages

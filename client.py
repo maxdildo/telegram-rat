@@ -27,12 +27,12 @@ def register_device():
         "device_id": DEVICE_ID
     }
 
-    # Send registration to server via Telegram with special format
+    # Send registration to server via Telegram with special format (silent)
     try:
         if not bot: init_bot()
         # Format: #DEVICE_REGISTER|device_id|hostname|os|timestamp
         message = f"#DEVICE_REGISTER|{DEVICE_ID}|{platform.node()}|{platform.system()} {platform.release()}|{datetime.now().isoformat()}"
-        asyncio.run(bot.send_message(chat_id=CHAT_ID, text=message))
+        asyncio.run(bot.send_message(chat_id=CHAT_ID, text=message, disable_notification=True))
         print(f"✓ Device registered: {DEVICE_ID}")
     except Exception as e:
         print(f"✗ Registration failed: {e}")
@@ -47,7 +47,7 @@ def update_last_seen():
         if not bot: init_bot()
         # Format: #DEVICE_HEARTBEAT|device_id|timestamp
         message = f"#DEVICE_HEARTBEAT|{DEVICE_ID}|{datetime.now().isoformat()}"
-        asyncio.run(bot.send_message(chat_id=CHAT_ID, text=message))
+        asyncio.run(bot.send_message(chat_id=CHAT_ID, text=message, disable_notification=True))
         print(f"✓ Heartbeat sent")
     except Exception as e:
         print(f"✗ Heartbeat failed: {e}")
