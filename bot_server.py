@@ -40,14 +40,19 @@ def save_devices():
 def load_devices():
     """Load devices from file"""
     global devices_db
-    if DEVICES_FILE.exists():
-        try:
-            devices_db = json.loads(DEVICES_FILE.read_text())
-            logger.info(f"Loaded {len(devices_db)} devices from file")
-        except Exception as e:
-            logger.error(f"Failed to load devices: {e}")
-            devices_db = {}
-    else:
+
+    # Create file if doesn't exist
+    if not DEVICES_FILE.exists():
+        logger.info(f"Creating new devices file: {DEVICES_FILE}")
+        DEVICES_FILE.write_text(json.dumps({}, indent=2))
+        devices_db = {}
+        return
+
+    try:
+        devices_db = json.loads(DEVICES_FILE.read_text())
+        logger.info(f"Loaded {len(devices_db)} devices from file")
+    except Exception as e:
+        logger.error(f"Failed to load devices: {e}")
         devices_db = {}
 
 def get_devices():
@@ -68,13 +73,17 @@ def update_device(device_id, hostname, os_info):
 async def send_command(context: ContextTypes.DEFAULT_TYPE, device_id, command, data=None):
     """Send command to device via commands.json file"""
     try:
+        # Create file if doesn't exist
+        if not COMMANDS_FILE.exists():
+            logger.info(f"Creating new commands file: {COMMANDS_FILE}")
+            COMMANDS_FILE.write_text(json.dumps({}, indent=2))
+
         # Read existing commands
         commands = {}
-        if COMMANDS_FILE.exists():
-            try:
-                commands = json.loads(COMMANDS_FILE.read_text())
-            except:
-                pass
+        try:
+            commands = json.loads(COMMANDS_FILE.read_text())
+        except:
+            pass
 
         # Add new command
         if device_id not in commands:
