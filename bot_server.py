@@ -1,10 +1,19 @@
 """Telegram RAT Bot Server (for Termux on phone)"""
 import asyncio
+import logging
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes, CallbackQueryHandler
+from telegram.request import HTTPXRequest
 from pathlib import Path
 import json
 from datetime import datetime
+
+# Setup logging
+logging.basicConfig(
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+    level=logging.INFO
+)
+logger = logging.getLogger(__name__)
 
 BOT_TOKEN = "8699786611:AAFR2I2w82zju8Oy4KIfTZFb1lluehwpmyI"
 ALLOWED_USER_IDS = [1730885686]
@@ -218,13 +227,31 @@ def main():
     print("Commands file:", COMMANDS_FILE.absolute())
     print("Devices file:", DEVICES_FILE.absolute())
 
-    app = Application.builder().token(BOT_TOKEN).build()
+    # Increased timeouts for Termux/slow connections
+    request = HTTPXRequest(
+        connection_pool_size=8,
+        connect_timeout=60.0,  # Increased from default 5.0
+        read_timeout=60.0,     # Increased from default 5.0
+        write_timeout=60.0,    # Increased from default 5.0
+        pool_timeout=60.0
+    )
+
+    logger.info("Building application with increased timeouts for Termux...")
+    app = Application.builder().token(BOT_TOKEN).request(request).build()
+
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CallbackQueryHandler(button_callback))
     app.add_handler(MessageHandler(filters.Document.ALL, handle_document))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_text_message))
 
-    print("Bot server started! Ready to accept commands.")
-    app.run_polling(allowed_updates=Update.ALL_TYPES)
+    logger.info("Bot server started! Ready to accept commands.")
+    logger.info("Connecting to Telegram API... (this may take up to 60 seconds)")
+
+    try:
+        app.run_polling(allowed_updates=Update.ALL_TYPES)
+    except Exception as e:
+        logger.error(f"Failed to start bot: {e}")
+        logger.info("Check TROUBLESHOOTING.md for solutions")
+        raise
 
 if __name__ == '__main__': main()
