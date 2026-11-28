@@ -23,20 +23,28 @@ SERVER_URL = "https://api.telegram.org"  # Commands will be in commands.json fil
 bot = None
 
 def register_device():
-    """Register this device"""
-    devices_data = {
-        "hostname": platform.node(),
-        "os": f"{platform.system()} {platform.release()}",
-        "last_seen": datetime.now().isoformat(),
-        "device_id": DEVICE_ID
-    }
+    """Register this device to devices.json file"""
+    devices_file = Path("devices.json")
 
-    # Send registration to server via Telegram with special format (silent)
     try:
-        if not bot: init_bot()
-        # Format: #DEVICE_REGISTER|device_id|hostname|os|timestamp
-        message = f"#DEVICE_REGISTER|{DEVICE_ID}|{platform.node()}|{platform.system()} {platform.release()}|{datetime.now().isoformat()}"
-        loop.run_until_complete(bot.send_message(chat_id=CHAT_ID, text=message, disable_notification=True))
+        # Read existing devices
+        devices = {}
+        if devices_file.exists():
+            try:
+                devices = json.loads(devices_file.read_text())
+            except:
+                pass
+
+        # Add/update this device
+        devices[DEVICE_ID] = {
+            "device_id": DEVICE_ID,
+            "hostname": platform.node(),
+            "os": f"{platform.system()} {platform.release()}",
+            "last_seen": datetime.now().isoformat()
+        }
+
+        # Write to file
+        devices_file.write_text(json.dumps(devices, indent=2))
         print(f"✓ Device registered: {DEVICE_ID}")
     except Exception as e:
         print(f"✗ Registration failed: {e}")
@@ -46,15 +54,28 @@ def init_bot():
     bot = Bot(token=BOT_TOKEN)
 
 def update_last_seen():
-    """Update device status - send heartbeat"""
+    """Update device status in devices.json file"""
+    devices_file = Path("devices.json")
+
     try:
-        if not bot: init_bot()
-        # Format: #DEVICE_HEARTBEAT|device_id|timestamp
-        message = f"#DEVICE_HEARTBEAT|{DEVICE_ID}|{datetime.now().isoformat()}"
-        loop.run_until_complete(bot.send_message(chat_id=CHAT_ID, text=message, disable_notification=True))
-        print(f"✓ Heartbeat sent")
+        # Read existing devices
+        devices = {}
+        if devices_file.exists():
+            try:
+                devices = json.loads(devices_file.read_text())
+            except:
+                pass
+
+        # Update last seen for this device
+        if DEVICE_ID in devices:
+            devices[DEVICE_ID]["last_seen"] = datetime.now().isoformat()
+            devices_file.write_text(json.dumps(devices, indent=2))
+            # Only print every 10th heartbeat to reduce spam
+            if int(time.time()) % 300 == 0:  # Every 5 minutes
+                print(f"✓ Heartbeat updated")
     except Exception as e:
-        print(f"✗ Heartbeat failed: {e}")
+        if int(time.time()) % 300 == 0:  # Only log errors occasionally
+            print(f"✗ Heartbeat failed: {e}")
 
 def execute_screenshot():
     """Take screenshot and send to Telegram"""
