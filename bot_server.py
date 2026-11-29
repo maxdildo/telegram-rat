@@ -15,8 +15,14 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-BOT_TOKEN = "8699786611:AAFR2I2w82zju8Oy4KIfTZFb1lluehwpmyI"
-ALLOWED_USER_IDS = [1730885686]
+_CONFIG_PATH = Path(__file__).with_name("config.json")
+try:
+    _CONFIG = json.loads(_CONFIG_PATH.read_text())
+except Exception:
+    _CONFIG = {}
+
+BOT_TOKEN = _CONFIG.get("bot_token", "")
+ALLOWED_USER_IDS = [_CONFIG["admin_user_id"]] if _CONFIG.get("admin_user_id") else []
 COMMANDS_FILE = Path("commands.json")
 DEVICES_FILE = Path("devices.json")
 
