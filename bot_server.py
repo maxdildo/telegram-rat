@@ -90,7 +90,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     for dev_id, info in devices.items():
         try:
             last_seen = datetime.fromisoformat(info["last_seen"])
-            online = (datetime.now() - last_seen).seconds < 60
+            online = (datetime.now() - last_seen).seconds < 360  # 6 minutes
             status = "● " if online else "○ "
         except: status = "○ "
         keyboard.append([InlineKeyboardButton(f"{status}{info['hostname']}", callback_data=f'device_{dev_id}')])
@@ -116,7 +116,7 @@ async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         for dev_id, info in devices.items():
             try:
                 last_seen = datetime.fromisoformat(info["last_seen"])
-                online = (datetime.now() - last_seen).seconds < 60
+                online = (datetime.now() - last_seen).seconds < 360  # 6 minutes
                 status = "● " if online else "○ "
             except: status = "○ "
             keyboard.append([InlineKeyboardButton(f"{status}{info['hostname']}", callback_data=f'device_{dev_id}')])

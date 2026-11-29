@@ -408,12 +408,12 @@ def process_commands():
         mark_command_done(idx)
 
 def heartbeat_loop():
-    """Send heartbeat every 30 seconds"""
+    """Send heartbeat every 5 minutes"""
     while True:
         try:
             update_last_seen()
         except: pass
-        time.sleep(30)
+        time.sleep(300)  # 5 minutes
 
 def setup_autostart():
     """Add to Windows startup automatically"""
