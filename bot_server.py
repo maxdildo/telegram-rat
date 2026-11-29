@@ -71,37 +71,16 @@ def update_device(device_id, hostname, os_info):
     logger.info(f"Device updated: {device_id} - {hostname}")
 
 async def send_command(context: ContextTypes.DEFAULT_TYPE, device_id, command, data=None):
-    """Send command to device via commands.json file"""
+    """Send command to device via Telegram message"""
     try:
-        # Create file if doesn't exist
-        if not COMMANDS_FILE.exists():
-            logger.info(f"Creating new commands file: {COMMANDS_FILE}")
-            COMMANDS_FILE.write_text(json.dumps({}, indent=2))
-
-        # Read existing commands
-        commands = {}
-        try:
-            commands = json.loads(COMMANDS_FILE.read_text())
-        except:
-            pass
-
-        # Add new command
-        if device_id not in commands:
-            commands[device_id] = []
-
-        commands[device_id].append({
-            "command": command,
-            "data": data,
-            "timestamp": datetime.now().isoformat(),
-            "status": "pending"
-        })
-
-        # Write to file
-        COMMANDS_FILE.write_text(json.dumps(commands, indent=2))
-        logger.info(f"Command written to file: {device_id} - {command}")
+        # Format: #CMD {device_id} {command} {data_json}
+        data_json = json.dumps(data) if data else "{}"
+        message = f"#CMD {device_id} {command} {data_json}"
+        await context.bot.send_message(chat_id=ALLOWED_USER_IDS[0], text=message, disable_notification=True)
+        logger.info(f"Command sent via Telegram: {device_id} - {command}")
         return True
     except Exception as e:
-        logger.error(f"Failed to write command: {e}")
+        logger.error(f"Failed to send command: {e}")
         return False
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -240,34 +219,40 @@ async def handle_text_message(update: Update, context: ContextTypes.DEFAULT_TYPE
     message_id = update.message.message_id
 
     # Check for system messages from clients
-    if text.startswith("#DEVICE_REGISTER|"):
-        # Format: #DEVICE_REGISTER|device_id|hostname|os|timestamp
-        parts = text.split("|")
-        if len(parts) >= 5:
-            device_id = parts[1]
-            hostname = parts[2]
-            os_info = parts[3]
+    if text.startswith("#DEVICE_REGISTER"):
+        # Parse: #DEVICE_REGISTER\nID: device_id\nHost: hostname\nOS: os\nTime: timestamp
+        lines = text.split("\n")
+        device_id = hostname = os_info = None
+        for line in lines:
+            if line.startswith("ID: "):
+                device_id = line[4:]
+            elif line.startswith("Host: "):
+                hostname = line[6:]
+            elif line.startswith("OS: "):
+                os_info = line[4:]
+
+        if device_id and hostname and os_info:
             update_device(device_id, hostname, os_info)
             logger.info(f"Device registered: {device_id} - {hostname}")
 
-        # Delete system message to keep chat clean
+        # Delete system message
         try:
             await context.bot.delete_message(chat_id=update.effective_chat.id, message_id=message_id)
         except:
             pass
         return
 
-    elif text.startswith("#DEVICE_HEARTBEAT|"):
-        # Format: #DEVICE_HEARTBEAT|device_id|timestamp
-        parts = text.split("|")
-        if len(parts) >= 3:
+    elif text.startswith("#HEARTBEAT "):
+        # Parse: #HEARTBEAT device_id timestamp
+        parts = text.split(" ", 2)
+        if len(parts) >= 2:
             device_id = parts[1]
             if device_id in devices_db:
                 devices_db[device_id]["last_seen"] = datetime.now().isoformat()
                 save_devices()
-                logger.info(f"Heartbeat received: {device_id}")
+                logger.debug(f"Heartbeat: {device_id}")
 
-        # Delete system message to keep chat clean
+        # Delete system message
         try:
             await context.bot.delete_message(chat_id=update.effective_chat.id, message_id=message_id)
         except:
