@@ -93,6 +93,8 @@ Edit `config.json` (or set environment variables):
 ```bash
 pkg update && pkg upgrade
 pkg install python git
+# Use the system package for a pre-built Arm wheel (much faster than pip):
+# pkg install python-opencv
 pip install -r requirements.txt
 chmod +x scripts/start_server.sh
 ./scripts/start_server.sh
