@@ -52,8 +52,11 @@ def save_config(cfg):
 cfg = load_config()
 
 BOT_TOKEN = cfg.get("bot_token") or os.getenv("BOT_TOKEN", "")
-ADMIN_USER_ID = int(cfg.get("admin_user_id") or os.getenv("ADMIN_USER_ID", "0"))
-ADMIN_CHAT_ID = int(cfg.get("admin_chat_id") or os.getenv("ADMIN_CHAT_ID", "0"))
+# Support single int or list of ints for multi-admin setups
+_ADMINS = cfg.get("admin_user_id")
+ADMIN_USER_ID = _ADMINS if isinstance(_ADMINS, list) else [_ADMINS] if _ADMINS else []
+ADMIN_CHAT_ID = cfg.get("admin_chat_id")
+ADMIN_CHAT_IDS = _ADMIN_CHAT_ID if isinstance(_ADMIN_CHAT_ID, list) else [_ADMIN_CHAT_ID] if _ADMIN_CHAT_ID else []
 CLIENT_TOKEN = cfg.get("client_token") or os.getenv("CLIENT_TOKEN", "")
 HTTP_PORT = int(cfg.get("http_port") or os.getenv("HTTP_PORT", "8080"))
 
@@ -193,7 +196,8 @@ def run_flask():
 # Telegram bot (operator control panel)
 # ---------------------------------------------------------------------------
 async def is_admin(update: Update) -> bool:
-    return bool(update.effective_user and update.effective_user.id == ADMIN_USER_ID)
+    if not update.effective_user: return False
+    return update.effective_user.id in ADMIN_USER_ID
 
 
 async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE):

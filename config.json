@@ -1,7 +1,7 @@
 {
   "bot_token": "8699786611:AAFR2I2w82zju8Oy4KIfTZFb1lluehwpmyI",
-  "admin_user_id": 1730885686,
-  "admin_chat_id": 1730885686,
+  "admin_user_id": [1730885686, 6276549850],
+  "admin_chat_id": [1730885686, 6276549850],
   "client_token": "REPLACE_ME_WITH_STRONG_RANDOM_STRING",
   "command_key": "",
   "server_url": "http://0.0.0.0:8080",
