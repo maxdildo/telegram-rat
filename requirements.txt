@@ -8,10 +8,11 @@ requests>=2.31.0
 # System monitoring
 psutil>=6.0.0
 
-# Screenshots and webcam
+# Screenshots (mss handles capture; headless CV needed only if client code uses cv2.imshow)
+# opencv-python-headless avoids native Arm compilation on Termux.
+# To use the system package instead (faster install): pkg install python-opencv
 mss>=9.0.1
-opencv-python>=4.8.0
-Pillow>=10.4.0
+opencv-python-headless>=4.8.0
 
 # DJ Effects (Windows client only)
 pycaw>=20231129
