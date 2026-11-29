@@ -1,21 +1,22 @@
 # Telegram Bot
 python-telegram-bot>=21.0
 
-# System monitoring
-psutil>=6.0.0
-
-# Screenshots and automation
-mss>=9.0.1
-pyautogui>=0.9.54
-pynput>=1.7.7
-Pillow>=10.4.0
-opencv-python>=4.8.0
-
-# Web server
+# HTTP API for clients (runs on Termux phone)
 flask>=3.0.0
 requests>=2.31.0
 
-# DJ Effects (Windows only - optional)
+# System monitoring
+psutil>=6.0.0
+
+# Screenshots and webcam
+mss>=9.0.1
+opencv-python>=4.8.0
+Pillow>=10.4.0
+
+# DJ Effects (Windows client only)
 pycaw>=20231129
 comtypes>=1.2.0
 pyttsx3>=2.90
+
+# Encryption for command/result channel
+cryptography>=41.0.0

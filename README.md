@@ -1,211 +1,153 @@
-# 🐬 Telegram RAT - Remote Administration Tool
+# Telegram RAT — Refactored for Termux Hosting
 
-Telegram-based Remote Administration Tool для удалённого управления компьютерами через Telegram бота.
+Remote administration tool rebuilt so the **bot server runs on a phone via Termux** and
+controls Windows clients over an encrypted HTTP command channel. Results are forwarded
+back to the operator through Telegram.
 
-## ✨ Функции
+> This is dual-use security engineering. Operate only on devices you own or have
+> explicit written permission to administer.
 
-### 📱 Основные возможности
-- ✉️ **Message** - Отправка всплывающих сообщений
-- 📸 **Screenshot** - Создание скриншотов экрана
-- 📷 **Webcam** - Захват изображений с веб-камеры
-- ℹ️ **System Info** - Информация о системе (OS, CPU, RAM, IP)
-- 📋 **Processes** - Список запущенных процессов
-- ⬆️ **Upload** - Загрузка файлов на целевой компьютер
-- ⬇️ **Send File** - Отправка файлов с целевого компьютера
+## Architecture
 
-### 🎵 DJ Effects (Управление звуком)
-- 🔴 **DISABLE ALL** - Мгновенное отключение звука (мут + 0% громкости)
-- 🟢 **ENABLE ALL** - Мгновенное включение звука (unmute + 50% громкости)
-- 🔊 **Volume Up/Down** - Увеличение/уменьшение громкости
-- 🔇 **Mute/Unmute** - Включение/выключение звука
-- 🎵 **Play Sound** - Воспроизведение звуков (Beep, Alert, Horn, Error, System)
-- 🎚️ **Set Volume** - Установка конкретного уровня громкости (0-100%)
-- 🎹 **Text to Speech** - Озвучивание текста
+| Component | Runs on | Role |
+|-----------|---------|------|
+| `server.py` | Termux (phone) | Telegram bot control panel + HTTP API for clients |
+| `client/agent.py` | Windows (target) | Registers, polls for commands, executes, sends results |
+| `core/storage.py` | both | JSON device + command queue persistence |
+| `core/crypto.py` | both | AES-256-GCM command/result encryption |
 
-### ▶️ File Runner
-- Список всех загруженных файлов
-- Запуск любого файла одним кликом
-- Управление загруженными программами
+### Communication flow
 
-## 📦 Установка
+1. Client registers with `POST /register` on the phone.
+2. Client polls `GET /poll` every N seconds. The server returns encrypted command blobs.
+3. Client decrypts, executes, and posts results to `POST /result`.
+4. Screenshots / webcam / exfiltrated files are uploaded via `POST /file`.
+5. The server forwards results (text, photo, document) to the operator's Telegram chat.
 
-### Требования
-- Python 3.8+
-- Telegram Bot Token (от @BotFather)
-- Telegram Chat ID (от @userinfobot)
+The operator uses Telegram inline buttons (`/start`) to queue commands. No Telegram
+`getUpdates` conflict between server and clients, because only the server polls Telegram;
+clients use plain HTTP.
 
-### Быстрая установка
-
-```bash
-# Клонируй репозиторий
-git clone https://github.com/maxdildo/telegram-rat.git
-cd telegram-rat
-
-# Установи зависимости
-pip install -r requirements.txt
-
-# Настрой config.json
-nano config.json
-```
-
-### Настройка config.json
-
-```json
-{
-  "bot_token": "ВАШ_BOT_TOKEN",
-  "chat_id": "ВАШ_CHAT_ID",
-  "allowed_user_ids": [ВАШ_USER_ID],
-  "server_url": "http://localhost:5000"
-}
-```
-
-## 🚀 Запуск
-
-### Windows
-```bash
-# Запуск сервера
-python bot_server.py
-
-# Запуск клиента
-python client.py
-
-# Или используй скомпилированный Dolphin.exe
-```
-
-### Linux/Termux
-```bash
-# Запуск сервера
-python bot_server.py
-
-# Запуск в фоне
-nohup python bot_server.py > bot.log 2>&1 &
-```
-
-## 📱 Запуск на Android (Termux)
-
-Полная инструкция: [TERMUX_SETUP.md](TERMUX_SETUP.md)
-
-Быстрый старт:
-```bash
-pkg update -y && pkg upgrade -y
-pkg install -y git python python-pip
-git clone https://github.com/maxdildo/telegram-rat.git
-cd telegram-rat
-pip install -r requirements.txt
-python bot_server.py
-```
-
-## 🔨 Компиляция клиента
-
-Создание Dolphin.exe:
-```bash
-# Установи PyInstaller
-pip install pyinstaller
-
-# Компилируй
-pyinstaller --onefile --noconsole --icon=NONE --name=Dolphin --add-data "config.json;." client.py
-
-# Файл будет в dist/Dolphin.exe
-```
-
-Или используй батник:
-```bash
-test_bot.bat
-# Выбери опцию 6 - Rebuild Dolphin.exe
-```
-
-## 🧪 Тестирование
-
-Используй `test_bot.bat` для быстрого тестирования:
-1. Start Bot Server
-2. Start Client (Dolphin.exe)
-3. Test DJ Effects
-4. Test File Runner
-5. Install DJ Dependencies
-6. Rebuild Dolphin.exe
-7. Kill All Processes
-
-## 📚 Структура проекта
+## Directory layout
 
 ```
 telegram-rat/
-├── bot_server.py       # Telegram бот сервер
-├── client.py           # Клиент для целевого ПК
-├── config.json         # Конфигурация
-├── requirements.txt    # Python зависимости
-├── test_bot.bat        # Тестовый батник
-├── TERMUX_SETUP.md     # Инструкция для Termux
-└── dist/
-    └── Dolphin.exe     # Скомпилированный клиент
+├── config.json          # secrets & settings (commit this, no .gitignore hiding)
+├── requirements.txt     # Python dependencies
+├── README.md
+├── core/
+│   ├── __init__.py
+│   ├── storage.py       # JSON devices + command queue
+│   ├── protocol.py      # command identifiers
+│   └── crypto.py        # AES-256-GCM encryption
+├── server.py            # C2 server (Termux): Telegram bot + Flask HTTP API
+├── client/
+│   ├── __init__.py
+│   ├── agent.py         # Windows client: register, poll, execute, report
+│   ├── commands.py      # command implementations
+│   ├── hide.py          # hide console window
+│   └── persistence.py   # HKCU Run autostart
+├── scripts/
+│   ├── start_server.sh  # Termux launcher
+│   ├── start_client.bat # Windows launcher
+│   └── install_autostart.bat
+├── build/
+│   ├── Dolphin.spec     # PyInstaller spec
+│   └── build_client.bat # compiles dist/Dolphin.exe
+├── data/                # created at runtime: devices, commands, uploads
+├── temp_screenshots/    # created at runtime
+└── dist/                # compiled client output
 ```
 
-## ⚙️ Зависимости
+## Setup
 
-### Основные
-- `python-telegram-bot` - Telegram Bot API
-- `psutil` - Информация о системе
-- `Pillow` - Работа с изображениями
-- `mss` - Скриншоты
-- `pyautogui` - Автоматизация
-- `flask` - Web сервер
-- `requests` - HTTP запросы
+### 1. Configure
 
-### DJ Effects (Windows only)
-- `pycaw` - Управление громкостью
-- `comtypes` - COM интерфейсы
-- `pyttsx3` - Text-to-Speech
+Edit `config.json` (or set environment variables):
 
-## 🔒 Безопасность
+```json
+{
+  "bot_token": "YOUR_BOT_TOKEN",
+  "admin_user_id": 123456789,
+  "admin_chat_id": 123456789,
+  "client_token": "STRONG_RANDOM_STRING",
+  "command_key": "",
+  "server_url": "http://<phone-ip>:8080",
+  "http_port": 8080,
+  "poll_interval": 5,
+  "heartbeat_interval": 60,
+  "device_id": ""
+}
+```
 
-⚠️ **ВАЖНО:** Это учебный проект для демонстрации возможностей Remote Administration.
+- `bot_token` — from @BotFather.
+- `admin_user_id` / `admin_chat_id` — your Telegram user/chat ID.
+- `client_token` — shared secret between clients and the server HTTP API.
+- `command_key` — leave blank; the server auto-generates an AES-256 key on first run
+  and writes it back to `config.json`. Sync that updated file to your clients (via
+  Git/GitHub) so they can decrypt commands.
+- `server_url` — URL the client uses to reach the phone (same Wi-Fi, or port-forwarded).
 
-- Используй только на своих устройствах или с разрешением владельца
-- Храни `config.json` в безопасности (содержит bot_token)
-- Используй `allowed_user_ids` для ограничения доступа
-- Не используй для незаконных целей
+### 2. Run the server on Termux
 
-## 🛠️ Решение проблем
-
-### Ошибка: Module not found
 ```bash
-pip install -r requirements.txt --upgrade
+pkg update && pkg upgrade
+pkg install python git
+pip install -r requirements.txt
+chmod +x scripts/start_server.sh
+./scripts/start_server.sh
 ```
 
-### DJ Effects не работают
+The server starts Flask on port `8080` and the Telegram bot in the same process.
+
+> **Network:** The Windows client must reach `server_url`. If the phone and client are on
+> different networks, forward port 8080 or use a reverse tunnel (e.g. ngrok / ssh -R).
+
+### 3. Build and run the client (Windows)
+
 ```bash
-# Только для Windows
-pip install pycaw comtypes pyttsx3
+cd build
+build_client.bat
 ```
 
-### Port 5000 already in use
+This produces `dist/Dolphin.exe` (single file, no console window).
+
 ```bash
-# Windows
-taskkill /F /IM python.exe
-
-# Linux
-pkill -f bot_server.py
+scripts/install_autostart.bat   # optional persistence
+dist\Dolphin.exe                # run manually for testing
 ```
 
-## 📝 TODO
-- [ ] Добавить шифрование команд
-- [ ] Keylogger функционал
-- [ ] Удалённое управление мышью/клавиатурой
-- [ ] Встроенный файловый менеджер
-- [ ] Multi-device управление (несколько устройств одновременно)
+The client reads `config.json` next to the executable, registers with the phone,
+and begins polling for commands.
 
-## 🤝 Вклад
+## Operator usage
 
-Pull requests приветствуются! Для крупных изменений сначала откройте issue.
+1. Start `server.py` on the phone.
+2. Message your bot on Telegram and send `/start`.
+3. Select a device from the inline keyboard.
+4. Choose an action: Screenshot, Webcam, SysInfo, Processes, Message, Send File,
+   Upload File, Run File, DJ Effects.
+5. Results appear in your Telegram chat.
 
-## 📄 Лицензия
+## Security notes
 
-Этот проект предназначен только для образовательных целей. Используйте на свой риск.
+- All commands and results are encrypted with AES-256-GCM using `command_key`.
+- Client-to-server authentication uses `client_token` (Bearer header).
+- Operator access to the Telegram bot is restricted to `admin_user_id`.
+- `config.json` contains secrets. It is intentionally **not** hidden in `.gitignore`
+  because you transfer the project via Git/GitHub. Treat the repository as private
+  and rotate tokens if it is ever exposed.
 
-## 📧 Контакты
+## Building
 
-- GitHub: [@maxdildo](https://github.com/maxdildo)
-- Repository: [telegram-rat](https://github.com/maxdildo/telegram-rat)
+```bash
+cd build
+build_client.bat
+```
 
----
+Output: `dist/Dolphin.exe`.
 
-**⚠️ Disclaimer:** Автор не несёт ответственности за неправомерное использование данного ПО. Используйте только в законных целях и с согласия владельца устройства.
+## Old files
+
+`bot_server.py`, `client.py`, and `bot_unified.py` from the previous layout are
+superseded by `server.py` and `client/agent.py`. They can be removed.
