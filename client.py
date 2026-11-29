@@ -46,10 +46,23 @@ def init_bot():
     global bot
     bot = Bot(token=BOT_TOKEN)
 
+def check_bot_alive():
+    """Check if bot is running by trying to get bot info"""
+    try:
+        if not bot: init_bot()
+        # Quick check - get bot info
+        loop.run_until_complete(bot.get_me())
+        return True
+    except:
+        return False
+
 def update_last_seen():
     """Send heartbeat via Telegram message"""
     try:
-        if not bot: init_bot()
+        # Don't send heartbeat if bot is not running
+        if not check_bot_alive():
+            return
+
         # Send heartbeat with hashtag - bot will parse and track
         message = f"#HEARTBEAT {DEVICE_ID} {datetime.now().isoformat()}"
         loop.run_until_complete(bot.send_message(chat_id=CHAT_ID, text=message, disable_notification=True))
