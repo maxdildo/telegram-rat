@@ -91,10 +91,13 @@ Edit `config.json` (or set environment variables):
 ### 2. Run the server on Termux
 
 ```bash
-pkg update && pkg upgrade
-pkg install python git
-# Use the system package for a pre-built Arm wheel (much faster than pip):
+pkg update && pkg upgrade       # sync the package database
+pkg install python git          # install Python + Git
+# Try the system package (pre-built, fastest):
+#   If it succeeds, cv2 will be available import cv2
+#   If you get "unable to locate package", skip to the pip step below.
 # pkg install python-opencv
+# If the system package fails, use pip (headless wheel compiles in ~30s):
 pip install -r requirements.txt
 chmod +x scripts/start_server.sh
 ./scripts/start_server.sh
